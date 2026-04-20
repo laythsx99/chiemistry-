@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Periodic Table Explorer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f3;
+    --bg-tertiary: #eeede8;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --text-tertiary: #9b9b96;
+    --border-light: rgba(0,0,0,0.1);
+    --border-mid: rgba(0,0,0,0.18);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1e1e1c;
+      --bg-secondary: #2a2a28;
+      --bg-tertiary: #323230;
+      --text-primary: #f0efe8;
+      --text-secondary: #9b9b96;
+      --text-tertiary: #6b6b67;
+      --border-light: rgba(255,255,255,0.08);
+      --border-mid: rgba(255,255,255,0.15);
+    }
+  }
+  body {
+    font-family: var(--font);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 0;
+  }
+  header {
+    background: var(--bg-primary);
+    border-bottom: 0.5px solid var(--border-light);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  header h1 { font-size: 18px; font-weight: 500; color: var(--text-primary); }
+  header p { font-size: 13px; color: var(--text-secondary); }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+  .top-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .search-wrap { flex: 1; min-width: 180px; }
+  input[type=text] {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 0.5px solid var(--border-mid);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: var(--font);
+    outline: none;
+  }
+  input[type=text]:focus { box-shadow: 0 0 0 2px rgba(55,138,221,0.3); }
+  select {
+    height: 36px;
+    padding: 0 12px;
+    border: 0.5px solid var(--border-mid);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: var(--font);
+    cursor: pointer;
+    outline: none;
+    min-width: 150px;
+  }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .pt-wrap { overflow-x: auto; margin-bottom: 1rem; background: var(--bg-primary); border: 0.5px solid var(--border-light); border-radius: var(--radius-lg); padding: 1rem; }
+  .pt-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; min-width: 620px; }
+  .cell {
+    border-radius: 4px;
+    padding: 3px 2px;
+    cursor: pointer;
+    text-align: center;
+    border: 1px solid transparent;
+    transition: border-color 0.1s, opacity 0.15s;
+  }
+  .cell:hover { border-color: rgba(0,0,0,0.3); }
+  .cell.dim { opacity: 0.15; }
+  .cell.highlight { border-color: #378ADD !important; outline: 2px solid #378ADD; }
+  .cell .num { font-size: 8px; opacity: 0.7; line-height: 1; }
+  .cell .sym { font-size: 13px; font-weight: 500; line-height: 1.2; }
+  .cell .nm { font-size: 7px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gap { background: transparent !important; cursor: default; pointer-events: none; }
+  .gap-label { background: transparent; cursor: default; display: flex; align-items: center; justify-content: center; font-size: 9px; color: var(--text-tertiary); }
+  .panel {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .panel-header { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .big-box {
+    width: 88px; height: 88px;
+    border-radius: var(--radius-md);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .big-box .b-num { font-size: 11px; opacity: 0.7; }
+  .big-box .b-sym { font-size: 28px; font-weight: 500; }
+  .big-box .b-name { font-size: 10px; opacity: 0.7; }
+  .el-title { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px; }
+  .el-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-family: monospace; }
+  .badge {
+    display: inline-block; font-size: 11px;
+    padding: 2px 10px; border-radius: 20px; margin-right: 4px; margin-bottom: 4px;
+  }
+  .props { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 1rem; }
+  .prop { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 8px 12px; }
+  .prop-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 2px; }
+  .prop-val { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .fact-box {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    margin-top: 1rem;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    border-left: 3px solid #378ADD;
+  }
+  .neighbors { display: flex; gap: 8px; margin-top: 0.75rem; flex-wrap: wrap; }
+  .nb-chip {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text-primary);
+    border: 0.5px solid var(--border-light);
+  }
+  .nb-chip:hover { background: var(--bg-tertiary); }
+  .section-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; margin-top: 1rem; }
+  .empty-state { text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 15px; }
+  .empty-icon { font-size: 32px; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Periodic Table Explorer</h1>
+    <p>Click any element to explore its properties and history</p>
+  </div>
+</header>
+
+<main>
+  <div class="top-bar">
+    <div class="search-wrap">
+      <input type="text" id="srch" placeholder="Search by name, symbol, or atomic number..." oninput="onSearch(this.value)">
+    </div>
+    <select id="catFilter" onchange="onFilter(this.value)">
+      <option value="all">All categories</option>
+    </select>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="pt-wrap"><div class="pt-grid" id="ptGrid"></div></div>
+  <div id="panel"></div>
+</main>
+
+<script>
+const CAT = {
+  'alkali':    {label:'Alkali metal',      bg:'#FAEEDA',tc:'#633806',dot:'#EF9F27'},
+  'alkaline':  {label:'Alkaline earth',    bg:'#E1F5EE',tc:'#085041',dot:'#1D9E75'},
+  'transition':{label:'Transition metal',  bg:'#E6F1FB',tc:'#0C447C',dot:'#378ADD'},
+  'post':      {label:'Post-transition',   bg:'#EEEDFE',tc:'#3C3489',dot:'#7F77DD'},
+  'metalloid': {label:'Metalloid',         bg:'#FBEAF0',tc:'#72243E',dot:'#D4537E'},
+  'nonmetal':  {label:'Nonmetal',          bg:'#EAF3DE',tc:'#27500A',dot:'#639922'},
+  'halogen':   {label:'Halogen',           bg:'#FAECE7',tc:'#712B13',dot:'#D85A30'},
+  'noble':     {label:'Noble gas',         bg:'#F1EFE8',tc:'#5F5E5A',dot:'#888780'},
+  'lanthanide':{label:'Lanthanide',        bg:'#FFF3CD',tc:'#412402',dot:'#BA7517'},
+  'actinide':  {label:'Actinide',          bg:'#FCEBEB',tc:'#501313',dot:'#E24B4A'},
+};
+
+const EL = [
+  {n:1,s:'H',name:'Hydrogen',cat:'nonmetal',mass:1.008,melt:-259.16,boil:-252.88,density:0.00009,group:1,period:1,electron:'1s¹',discover:'Henry Cavendish, 1766',fact:'The most abundant element in the universe, making up about 75% of all normal matter by mass.'},
+  {n:2,s:'He',name:'Helium',cat:'noble',mass:4.003,melt:-272.2,boil:-268.93,density:0.000164,group:18,period:1,electron:'1s²',discover:'Pierre Janssen & Norman Lockyer, 1868',fact:'First discovered in the Sun\'s spectrum before it was found on Earth.'},
+  {n:3,s:'Li',name:'Lithium',cat:'alkali',mass:6.941,melt:180.54,boil:1342,density:0.534,group:1,period:2,electron:'[He] 2s¹',discover:'Johan August Arfwedson, 1817',fact:'So light it can float on water — and it reacts violently with it.'},
+  {n:4,s:'Be',name:'Beryllium',cat:'alkaline',mass:9.012,melt:1287,boil:2470,density:1.85,group:2,period:2,electron:'[He] 2s²',discover:'Louis-Nicolas Vauquelin, 1798',fact:'One of the lightest metals with high stiffness, used in spacecraft and X-ray windows.'},
+  {n:5,s:'B',name:'Boron',cat:'metalloid',mass:10.81,melt:2076,boil:3927,density:2.34,group:13,period:2,electron:'[He] 2s² 2p¹',discover:'Gay-Lussac & Thénard / Davy, 1808',fact:'Found in borax, which was used to preserve Egyptian mummies.'},
+  {n:6,s:'C',name:'Carbon',cat:'nonmetal',mass:12.011,melt:3550,boil:4027,density:2.267,group:14,period:2,electron:'[He] 2s² 2p²',discover:'Ancient',fact:'The basis of all known life. Diamond and graphite are both pure carbon in different arrangements.'},
+  {n:7,s:'N',name:'Nitrogen',cat:'nonmetal',mass:14.007,melt:-210.01,boil:-195.79,density:0.00117,group:15,period:2,electron:'[He] 2s² 2p³',discover:'Daniel Rutherford, 1772',fact:'Makes up 78% of Earth\'s atmosphere and is essential for all living things via the nitrogen cycle.'},
+  {n:8,s:'O',name:'Oxygen',cat:'nonmetal',mass:15.999,melt:-218.79,boil:-182.96,density:0.00133,group:16,period:2,electron:'[He] 2s² 2p⁴',discover:'Carl Scheele / Joseph Priestley, 1774',fact:'Liquid oxygen is pale blue and strongly magnetic — it will stick to a magnet.'},
+  {n:9,s:'F',name:'Fluorine',cat:'halogen',mass:18.998,melt:-219.67,boil:-188.11,density:0.00158,group:17,period:2,electron:'[He] 2s² 2p⁵',discover:'Henri Moissan, 1886',fact:'The most electronegative and reactive of all elements. It can even react with noble gases.'},
+  {n:10,s:'Ne',name:'Neon',cat:'noble',mass:20.18,melt:-248.59,boil:-246.05,density:0.000839,group:18,period:2,electron:'[He] 2s² 2p⁶',discover:'William Ramsay & Morris Travers, 1898',fact:'Neon signs that glow red-orange actually use neon — other colors use different gases.'},
+  {n:11,s:'Na',name:'Sodium',cat:'alkali',mass:22.99,melt:97.79,boil:882.94,density:0.968,group:1,period:3,electron:'[Ne] 3s¹',discover:'Humphry Davy, 1807',fact:'Sodium explodes spectacularly when dropped in water, releasing hydrogen gas.'},
+  {n:12,s:'Mg',name:'Magnesium',cat:'alkaline',mass:24.305,melt:650,boil:1090,density:1.738,group:2,period:3,electron:'[Ne] 3s²',discover:'Joseph Black, 1755',fact:'Magnesium burns so brightly it was used in early photography as flash powder.'},
+  {n:13,s:'Al',name:'Aluminum',cat:'post',mass:26.982,melt:660.32,boil:2519,density:2.698,group:13,period:3,electron:'[Ne] 3s² 3p¹',discover:'Hans Christian Ørsted, 1825',fact:'Once more precious than gold — Napoleon served guests on aluminum plates as a status symbol.'},
+  {n:14,s:'Si',name:'Silicon',cat:'metalloid',mass:28.085,melt:1414,boil:3265,density:2.33,group:14,period:3,electron:'[Ne] 3s² 3p²',discover:'Jöns Jacob Berzelius, 1824',fact:'Silicon Valley is named after silicon — the key material in semiconductor chips.'},
+  {n:15,s:'P',name:'Phosphorus',cat:'nonmetal',mass:30.974,melt:44.15,boil:280.5,density:1.82,group:15,period:3,electron:'[Ne] 3s² 3p³',discover:'Hennig Brand, 1669',fact:'Discovered by boiling urine — white phosphorus glows in the dark through slow oxidation.'},
+  {n:16,s:'S',name:'Sulfur',cat:'nonmetal',mass:32.06,melt:115.21,boil:444.61,density:2.07,group:16,period:3,electron:'[Ne] 3s² 3p⁴',discover:'Ancient',fact:'Known to the ancients as "brimstone." Volcanoes deposit bright yellow sulfur crystals.'},
+  {n:17,s:'Cl',name:'Chlorine',cat:'halogen',mass:35.45,melt:-101.5,boil:-34.04,density:0.00299,group:17,period:3,electron:'[Ne] 3s² 3p⁵',discover:'Carl Wilhelm Scheele, 1774',fact:'Chlorine was tragically used as a chemical weapon in World War I.'},
+  {n:18,s:'Ar',name:'Argon',cat:'noble',mass:39.948,melt:-189.35,boil:-185.85,density:0.00166,group:18,period:3,electron:'[Ne] 3s² 3p⁶',discover:'Lord Rayleigh & William Ramsay, 1894',fact:'Argon makes up nearly 1% of Earth\'s atmosphere and is used to protect welds from oxidation.'},
+  {n:19,s:'K',name:'Potassium',cat:'alkali',mass:39.098,melt:63.38,boil:759,density:0.862,group:1,period:4,electron:'[Ar] 4s¹',discover:'Humphry Davy, 1807',fact:'Every human body contains enough potassium that it emits tiny amounts of natural radioactivity.'},
+  {n:20,s:'Ca',name:'Calcium',cat:'alkaline',mass:40.078,melt:842,boil:1484,density:1.55,group:2,period:4,electron:'[Ar] 4s²',discover:'Humphry Davy, 1808',fact:'The human body contains about 1 kg of calcium, almost all of it in bones and teeth.'},
+  {n:21,s:'Sc',name:'Scandium',cat:'transition',mass:44.956,melt:1541,boil:2836,density:2.985,group:3,period:4,electron:'[Ar] 3d¹ 4s²',discover:'Lars Fredrik Nilson, 1879',fact:'Predicted by Mendeleev before it was discovered. Used in aircraft and sports equipment.'},
+  {n:22,s:'Ti',name:'Titanium',cat:'transition',mass:47.867,melt:1668,boil:3287,density:4.507,group:4,period:4,electron:'[Ar] 3d² 4s²',discover:'William Gregor, 1791',fact:'As strong as steel but 45% lighter. Used in jet engines, medical implants, and spacecraft.'},
+  {n:23,s:'V',name:'Vanadium',cat:'transition',mass:50.942,melt:1910,boil:3407,density:6.11,group:5,period:4,electron:'[Ar] 3d³ 4s²',discover:'Andrés Manuel del Río / Nils Sefström, 1801/1830',fact:'Named after Vanadis, the Norse goddess of beauty, due to its colorful compounds.'},
+  {n:24,s:'Cr',name:'Chromium',cat:'transition',mass:51.996,melt:1907,boil:2671,density:7.15,group:6,period:4,electron:'[Ar] 3d⁵ 4s¹',discover:'Louis-Nicolas Vauquelin, 1797',fact:'Gives rubies their red color and emeralds their green. Used in stainless steel and chrome plating.'},
+  {n:25,s:'Mn',name:'Manganese',cat:'transition',mass:54.938,melt:1246,boil:2061,density:7.44,group:7,period:4,electron:'[Ar] 3d⁵ 4s²',discover:'Johan Gottlieb Gahn, 1774',fact:'Deep-sea manganese nodules form over millions of years and cover vast areas of the ocean floor.'},
+  {n:26,s:'Fe',name:'Iron',cat:'transition',mass:55.845,melt:1538,boil:2861,density:7.874,group:8,period:4,electron:'[Ar] 3d⁶ 4s²',discover:'Ancient',fact:'Earth\'s core is mostly iron and nickel. Iron meteorites are literally pieces of other planets\' cores.'},
+  {n:27,s:'Co',name:'Cobalt',cat:'transition',mass:58.933,melt:1495,boil:2927,density:8.9,group:9,period:4,electron:'[Ar] 3d⁷ 4s²',discover:'Georg Brandt, 1735',fact:'Cobalt gives medieval blue glass its color. Vitamin B12 is the only vitamin with a metal atom — cobalt.'},
+  {n:28,s:'Ni',name:'Nickel',cat:'transition',mass:58.693,melt:1455,boil:2913,density:8.908,group:10,period:4,electron:'[Ar] 3d⁸ 4s²',discover:'Axel Fredrik Cronstedt, 1751',fact:'Named from "Kupfernickel" (devil\'s copper) by miners who couldn\'t smelt it into copper.'},
+  {n:29,s:'Cu',name:'Copper',cat:'transition',mass:63.546,melt:1084.62,boil:2562,density:8.96,group:11,period:4,electron:'[Ar] 3d¹⁰ 4s¹',discover:'Ancient',fact:'The best non-precious electrical conductor. The green color on old copper roofs is called patina.'},
+  {n:30,s:'Zn',name:'Zinc',cat:'transition',mass:65.38,melt:419.53,boil:907,density:7.134,group:12,period:4,electron:'[Ar] 3d¹⁰ 4s²',discover:'Andreas Sigismund Marggraf, 1746',fact:'The human body contains 2–3 g of zinc, essential for over 300 enzyme reactions.'},
+  {n:31,s:'Ga',name:'Gallium',cat:'post',mass:69.723,melt:29.76,boil:2204,density:5.91,group:13,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p¹',discover:'Lecoq de Boisbaudran, 1875',fact:'Gallium melts in your hand at 30°C. It was one of Mendeleev\'s predicted elements.'},
+  {n:32,s:'Ge',name:'Germanium',cat:'metalloid',mass:72.630,melt:938.3,boil:2833,density:5.323,group:14,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p²',discover:'Clemens Winkler, 1886',fact:'Predicted by Mendeleev as "eka-silicon." Its discovery was a triumph for the periodic table.'},
+  {n:33,s:'As',name:'Arsenic',cat:'metalloid',mass:74.922,melt:817,boil:614,density:5.727,group:15,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p³',discover:'Albertus Magnus, c.1250',fact:'Victorian wallpaper used green arsenic pigment — slowly poisoning people in their own homes.'},
+  {n:34,s:'Se',name:'Selenium',cat:'nonmetal',mass:78.971,melt:221,boil:685,density:4.81,group:16,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p⁴',discover:'Jöns Jacob Berzelius, 1817',fact:'Named after Selene, goddess of the Moon. Essential in tiny amounts but toxic in larger doses.'},
+  {n:35,s:'Br',name:'Bromine',cat:'halogen',mass:79.904,melt:-7.3,boil:58.8,density:3.12,group:17,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p⁵',discover:'Antoine Balard / Carl Löwig, 1825/1826',fact:'One of only two elements liquid at room temperature. Its name comes from the Greek for "stench."'},
+  {n:36,s:'Kr',name:'Krypton',cat:'noble',mass:83.798,melt:-157.36,boil:-153.22,density:0.00349,group:18,period:4,electron:'[Ar] 3d¹⁰ 4s² 4p⁶',discover:'William Ramsay & Morris Travers, 1898',fact:'The international meter was once defined as a certain number of krypton-86 wavelengths.'},
+  {n:37,s:'Rb',name:'Rubidium',cat:'alkali',mass:85.468,melt:39.31,boil:688,density:1.532,group:1,period:5,electron:'[Kr] 5s¹',discover:'Robert Bunsen & Gustav Kirchhoff, 1861',fact:'So reactive it must be stored under inert gas or mineral oil to prevent it igniting in air.'},
+  {n:38,s:'Sr',name:'Strontium',cat:'alkaline',mass:87.62,melt:777,boil:1382,density:2.64,group:2,period:5,electron:'[Kr] 5s²',discover:'Adair Crawford, 1790',fact:'Strontium salts give fireworks and signal flares their brilliant red color.'},
+  {n:39,s:'Y',name:'Yttrium',cat:'transition',mass:88.906,melt:1522,boil:3345,density:4.472,group:3,period:5,electron:'[Kr] 4d¹ 5s²',discover:'Johan Gadolin, 1794',fact:'Used in red phosphors in old color TV screens and in superconductors.'},
+  {n:40,s:'Zr',name:'Zirconium',cat:'transition',mass:91.224,melt:1855,boil:4409,density:6.511,group:4,period:5,electron:'[Kr] 4d² 5s²',discover:'Martin Heinrich Klaproth, 1789',fact:'Zirconium is nearly transparent to neutrons, making it ideal for nuclear reactor fuel rods.'},
+  {n:41,s:'Nb',name:'Niobium',cat:'transition',mass:92.906,melt:2477,boil:4744,density:8.57,group:5,period:5,electron:'[Kr] 4d⁴ 5s¹',discover:'Charles Hatchett, 1801',fact:'Used in superconducting magnets for MRI machines and particle accelerators.'},
+  {n:42,s:'Mo',name:'Molybdenum',cat:'transition',mass:95.95,melt:2623,boil:4639,density:10.28,group:6,period:5,electron:'[Kr] 4d⁵ 5s¹',discover:'Carl Wilhelm Scheele, 1778',fact:'Has the sixth-highest melting point of all elements. Used to strengthen steel alloys.'},
+  {n:43,s:'Tc',name:'Technetium',cat:'transition',mass:98,melt:2157,boil:4265,density:11,group:7,period:5,electron:'[Kr] 4d⁵ 5s²',discover:'Carlo Perrier & Emilio Segrè, 1937',fact:'The first element to be produced artificially. All its isotopes are radioactive.'},
+  {n:44,s:'Ru',name:'Ruthenium',cat:'transition',mass:101.07,melt:2334,boil:4150,density:12.37,group:8,period:5,electron:'[Kr] 4d⁷ 5s¹',discover:'Karl Ernst Claus, 1844',fact:'Named after Ruthenia, the Latin name for Russia. Used as a catalyst in some solar cells.'},
+  {n:45,s:'Rh',name:'Rhodium',cat:'transition',mass:102.906,melt:1964,boil:3695,density:12.41,group:9,period:5,electron:'[Kr] 4d⁸ 5s¹',discover:'William Hyde Wollaston, 1803',fact:'One of the rarest and most valuable metals. Used in catalytic converters.'},
+  {n:46,s:'Pd',name:'Palladium',cat:'transition',mass:106.42,melt:1554.9,boil:2963,density:12.023,group:10,period:5,electron:'[Kr] 4d¹⁰',discover:'William Hyde Wollaston, 1803',fact:'Can absorb up to 900 times its own volume of hydrogen gas at room temperature.'},
+  {n:47,s:'Ag',name:'Silver',cat:'transition',mass:107.868,melt:961.78,boil:2162,density:10.49,group:11,period:5,electron:'[Kr] 4d¹⁰ 5s¹',discover:'Ancient',fact:'The best electrical and thermal conductor of all elements — better than copper or gold.'},
+  {n:48,s:'Cd',name:'Cadmium',cat:'transition',mass:112.414,melt:321.07,boil:767,density:8.65,group:12,period:5,electron:'[Kr] 4d¹⁰ 5s²',discover:'Friedrich Strohmeyer, 1817',fact:'Used in rechargeable NiCd batteries and as a yellow pigment in paints and plastics.'},
+  {n:49,s:'In',name:'Indium',cat:'post',mass:114.818,melt:156.6,boil:2072,density:7.31,group:13,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p¹',discover:'Ferdinand Reich & Theodor Richter, 1863',fact:'Indium tin oxide is the transparent conductor used in touchscreens and LCD displays.'},
+  {n:50,s:'Sn',name:'Tin',cat:'post',mass:118.71,melt:231.93,boil:2602,density:7.265,group:14,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p²',discover:'Ancient',fact:'"Tin pest" — below 13°C tin slowly crumbles to powder. This destroyed Napoleon\'s army\'s buttons.'},
+  {n:51,s:'Sb',name:'Antimony',cat:'metalloid',mass:121.76,melt:630.63,boil:1587,density:6.697,group:15,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p³',discover:'Ancient',fact:'Used in ancient Egypt as eye makeup (kohl). Today used as a flame retardant.'},
+  {n:52,s:'Te',name:'Tellurium',cat:'metalloid',mass:127.60,melt:449.51,boil:988,density:6.24,group:16,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p⁴',discover:'Franz-Joseph Müller von Reichenstein, 1782',fact:'Exposure to even tiny amounts causes a persistent garlic-like odor that can last weeks.'},
+  {n:53,s:'I',name:'Iodine',cat:'halogen',mass:126.904,melt:113.7,boil:184.4,density:4.94,group:17,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p⁵',discover:'Bernard Courtois, 1811',fact:'Iodine vapor is deep violet — its name comes from the Greek for violet.'},
+  {n:54,s:'Xe',name:'Xenon',cat:'noble',mass:131.293,melt:-111.79,boil:-108.09,density:0.00549,group:18,period:5,electron:'[Kr] 4d¹⁰ 5s² 5p⁶',discover:'William Ramsay & Morris Travers, 1898',fact:'Xenon ion thrusters power deep-space probes by expelling ions for thrust in the vacuum of space.'},
+  {n:55,s:'Cs',name:'Cesium',cat:'alkali',mass:132.905,melt:28.44,boil:671,density:1.879,group:1,period:6,electron:'[Xe] 6s¹',discover:'Robert Bunsen & Gustav Kirchhoff, 1860',fact:'Cesium atomic clocks are so accurate they would not gain or lose a second in 300 million years.'},
+  {n:56,s:'Ba',name:'Barium',cat:'alkaline',mass:137.327,melt:729,boil:1897,density:3.51,group:2,period:6,electron:'[Xe] 6s²',discover:'Humphry Davy, 1808',fact:'Barium sulfate is used as a "barium meal" for X-ray imaging of the digestive system.'},
+  {n:57,s:'La',name:'Lanthanum',cat:'lanthanide',mass:138.905,melt:920,boil:3464,density:6.162,group:3,period:6,electron:'[Xe] 5d¹ 6s²',discover:'Carl Gustaf Mosander, 1839',fact:'Name means "to lie hidden." Used in camera lenses and studio lighting.'},
+  {n:58,s:'Ce',name:'Cerium',cat:'lanthanide',mass:140.116,melt:798,boil:3443,density:6.77,group:4,period:6,electron:'[Xe] 4f¹ 5d¹ 6s²',discover:'Jöns Jacob Berzelius & Wilhelm Hisinger, 1803',fact:'The most abundant rare-earth element. Used in catalytic converters and self-cleaning ovens.'},
+  {n:59,s:'Pr',name:'Praseodymium',cat:'lanthanide',mass:140.908,melt:931,boil:3520,density:6.77,group:5,period:6,electron:'[Xe] 4f³ 6s²',discover:'Carl Auer von Welsbach, 1885',fact:'Used in high-strength permanent magnets and goggles for welders and glassblowers.'},
+  {n:60,s:'Nd',name:'Neodymium',cat:'lanthanide',mass:144.242,melt:1021,boil:3074,density:7.01,group:6,period:6,electron:'[Xe] 4f⁴ 6s²',discover:'Carl Auer von Welsbach, 1885',fact:'Neodymium magnets are the strongest permanent magnets known — used in headphones and electric motors.'},
+  {n:61,s:'Pm',name:'Promethium',cat:'lanthanide',mass:145,melt:1042,boil:3000,density:7.26,group:7,period:6,electron:'[Xe] 4f⁵ 6s²',discover:'Marinsky, Glendenin & Coryell, 1945',fact:'The only radioactive lanthanide. Named after Prometheus, who stole fire from the gods.'},
+  {n:62,s:'Sm',name:'Samarium',cat:'lanthanide',mass:150.36,melt:1072,boil:1794,density:7.52,group:8,period:6,electron:'[Xe] 4f⁶ 6s²',discover:'Paul Émile Lecoq de Boisbaudran, 1879',fact:'Samarium-cobalt magnets can operate at higher temperatures than neodymium magnets.'},
+  {n:63,s:'Eu',name:'Europium',cat:'lanthanide',mass:151.964,melt:826,boil:1529,density:5.264,group:9,period:6,electron:'[Xe] 4f⁷ 6s²',discover:'Eugène-Anatole Demarçay, 1901',fact:'Used in euro banknotes as a fluorescent security feature to prevent counterfeiting.'},
+  {n:64,s:'Gd',name:'Gadolinium',cat:'lanthanide',mass:157.25,melt:1312,boil:3273,density:7.9,group:10,period:6,electron:'[Xe] 4f⁷ 5d¹ 6s²',discover:'Jean Charles Galissard de Marignac, 1880',fact:'Gadolinium contrast agents are injected to improve the clarity of MRI scans.'},
+  {n:65,s:'Tb',name:'Terbium',cat:'lanthanide',mass:158.925,melt:1356,boil:3230,density:8.23,group:11,period:6,electron:'[Xe] 4f⁹ 6s²',discover:'Carl Gustaf Mosander, 1843',fact:'Used in green phosphors in energy-efficient fluorescent lamps and LED screens.'},
+  {n:66,s:'Dy',name:'Dysprosium',cat:'lanthanide',mass:162.500,melt:1407,boil:2562,density:8.55,group:12,period:6,electron:'[Xe] 4f¹⁰ 6s²',discover:'Paul Émile Lecoq de Boisbaudran, 1886',fact:'Name means "hard to get." Added to neodymium magnets to make them work at higher temperatures.'},
+  {n:67,s:'Ho',name:'Holmium',cat:'lanthanide',mass:164.930,melt:1461,boil:2720,density:8.795,group:13,period:6,electron:'[Xe] 4f¹¹ 6s²',discover:'Marc Delafontaine & Jacques-Louis Soret, 1878',fact:'Has the highest magnetic moment of any naturally occurring element.'},
+  {n:68,s:'Er',name:'Erbium',cat:'lanthanide',mass:167.259,melt:1529,boil:2868,density:9.066,group:14,period:6,electron:'[Xe] 4f¹² 6s²',discover:'Carl Gustaf Mosander, 1843',fact:'Erbium-doped fiber amplifiers are the key technology behind long-distance fiber-optic communication.'},
+  {n:69,s:'Tm',name:'Thulium',cat:'lanthanide',mass:168.934,melt:1545,boil:1950,density:9.321,group:15,period:6,electron:'[Xe] 4f¹³ 6s²',discover:'Per Teodor Cleve, 1879',fact:'The rarest of the naturally stable lanthanides, named after Thule, a mythical northern land.'},
+  {n:70,s:'Yb',name:'Ytterbium',cat:'lanthanide',mass:173.054,melt:824,boil:1196,density:6.9,group:16,period:6,electron:'[Xe] 4f¹⁴ 6s²',discover:'Jean Charles Galissard de Marignac, 1878',fact:'Used in the most accurate atomic clocks ever built, keeping time to within 1 second per 10 billion years.'},
+  {n:71,s:'Lu',name:'Lutetium',cat:'lanthanide',mass:174.967,melt:1652,boil:3402,density:9.841,group:17,period:6,electron:'[Xe] 4f¹⁴ 5d¹ 6s²',discover:'Georges Urbain, 1907',fact:'The last and hardest of the lanthanides to isolate. Named after Lutetia, the Roman name for Paris.'},
+  {n:72,s:'Hf',name:'Hafnium',cat:'transition',mass:178.49,melt:2233,boil:4603,density:13.31,group:4,period:6,electron:'[Xe] 4f¹⁴ 5d² 6s²',discover:'Dirk Coster & Georg von Hevesy, 1923',fact:'Hafnium was the last stable element to be discovered. Used in Intel\'s microchip transistors since 2007.'},
+  {n:73,s:'Ta',name:'Tantalum',cat:'transition',mass:180.948,melt:3017,boil:5458,density:16.69,group:5,period:6,electron:'[Xe] 4f¹⁴ 5d³ 6s²',discover:'Anders Gustaf Ekeberg, 1802',fact:'Biocompatible and corrosion-resistant, used in surgical implants and capacitors in smartphones.'},
+  {n:74,s:'W',name:'Tungsten',cat:'transition',mass:183.84,melt:3422,boil:5555,density:19.25,group:6,period:6,electron:'[Xe] 4f¹⁴ 5d⁴ 6s²',discover:'Juan José & Fausto Elhuyar, 1783',fact:'Highest melting point of all elements. Lightbulb filaments were made of tungsten for over a century.'},
+  {n:75,s:'Re',name:'Rhenium',cat:'transition',mass:186.207,melt:3186,boil:5596,density:21.02,group:7,period:6,electron:'[Xe] 4f¹⁴ 5d⁵ 6s²',discover:'Walter Noddack, Ida Tacke & Otto Berg, 1925',fact:'One of the rarest elements in Earth\'s crust. Used in jet engine turbine blades.'},
+  {n:76,s:'Os',name:'Osmium',cat:'transition',mass:190.23,melt:3033,boil:5012,density:22.59,group:8,period:6,electron:'[Xe] 4f¹⁴ 5d⁶ 6s²',discover:'Smithson Tennant, 1803',fact:'The densest naturally occurring element — a fist-sized block would weigh about 5.5 kg.'},
+  {n:77,s:'Ir',name:'Iridium',cat:'transition',mass:192.217,melt:2446,boil:4428,density:22.56,group:9,period:6,electron:'[Xe] 4f¹⁴ 5d⁷ 6s²',discover:'Smithson Tennant, 1803',fact:'The iridium spike in geological layers worldwide is evidence of the asteroid that killed the dinosaurs.'},
+  {n:78,s:'Pt',name:'Platinum',cat:'transition',mass:195.084,melt:1768.3,boil:3825,density:21.45,group:10,period:6,electron:'[Xe] 4f¹⁴ 5d⁹ 6s¹',discover:'Antonio de Ulloa, 1748',fact:'The international prototype kilogram was made of platinum-iridium alloy for over 130 years.'},
+  {n:79,s:'Au',name:'Gold',cat:'transition',mass:196.967,melt:1064.18,boil:2856,density:19.3,group:11,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s¹',discover:'Ancient',fact:'All the gold ever mined would fit in a cube about 21 meters on each side.'},
+  {n:80,s:'Hg',name:'Mercury',cat:'transition',mass:200.592,melt:-38.83,boil:356.73,density:13.534,group:12,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s²',discover:'Ancient',fact:'The only metal liquid at room temperature. Named after the speedy planet due to how quickly it moves.'},
+  {n:81,s:'Tl',name:'Thallium',cat:'post',mass:204.38,melt:304,boil:1473,density:11.85,group:13,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹',discover:'William Crookes, 1861',fact:'Highly toxic, thallium was once used as a rat poison and is known as "the poisoner\'s poison."'},
+  {n:82,s:'Pb',name:'Lead',cat:'post',mass:207.2,melt:327.46,boil:1749,density:11.34,group:14,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²',discover:'Ancient',fact:'Romans used lead pipes (plumbum) for plumbing — hence the symbol Pb and the word "plumber."'},
+  {n:83,s:'Bi',name:'Bismuth',cat:'post',mass:208.980,melt:271.5,boil:1564,density:9.79,group:15,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³',discover:'Claude François Geoffroy, 1753',fact:'Pepto-Bismol gets its name from bismuth subsalicylate, its active ingredient. Bismuth crystals form beautiful rainbow-colored staircase structures.'},
+  {n:84,s:'Po',name:'Polonium',cat:'metalloid',mass:209,melt:254,boil:962,density:9.196,group:16,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴',discover:'Marie & Pierre Curie, 1898',fact:'Discovered by Marie Curie, who named it after her homeland Poland. Intensely radioactive.'},
+  {n:85,s:'At',name:'Astatine',cat:'halogen',mass:210,melt:302,boil:337,density:null,group:17,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵',discover:'Dale Corson, Kenneth MacKenzie & Emilio Segrè, 1940',fact:'The rarest naturally occurring element — at any given time, less than 30 grams exist on Earth.'},
+  {n:86,s:'Rn',name:'Radon',cat:'noble',mass:222,melt:-71,boil:-61.85,density:0.00973,group:18,period:6,electron:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶',discover:'Friedrich Ernst Dorn, 1900',fact:'A naturally occurring radioactive gas that seeps from uranium-containing rocks into basements.'},
+  {n:87,s:'Fr',name:'Francium',cat:'alkali',mass:223,melt:27,boil:677,density:null,group:1,period:7,electron:'[Rn] 7s¹',discover:'Marguerite Perey, 1939',fact:'Discovered by a woman, Marguerite Perey, and named after France. Extremely rare and radioactive.'},
+  {n:88,s:'Ra',name:'Radium',cat:'alkaline',mass:226,melt:700,boil:1737,density:5.5,group:2,period:7,electron:'[Rn] 7s²',discover:'Marie & Pierre Curie, 1898',fact:'Radium was once used in glow-in-the-dark watch paint, causing radiation poisoning in factory workers.'},
+  {n:89,s:'Ac',name:'Actinium',cat:'actinide',mass:227,melt:1050,boil:3200,density:10,group:3,period:7,electron:'[Rn] 6d¹ 7s²',discover:'André-Louis Debierne, 1899',fact:'So intensely radioactive that it glows blue in the dark from ionizing the surrounding air.'},
+  {n:90,s:'Th',name:'Thorium',cat:'actinide',mass:232.038,melt:1750,boil:4788,density:11.72,group:4,period:7,electron:'[Rn] 6d² 7s²',discover:'Jöns Jacob Berzelius, 1829',fact:'Named after Thor, the Norse god of thunder. Some believe it could replace uranium as a nuclear fuel.'},
+  {n:91,s:'Pa',name:'Protactinium',cat:'actinide',mass:231.036,melt:1572,boil:4000,density:15.37,group:5,period:7,electron:'[Rn] 5f² 6d¹ 7s²',discover:'Kasimir Fajans & O.H. Göhring, 1913',fact:'One of the rarest and most toxic naturally occurring elements. Decays into actinium.'},
+  {n:92,s:'U',name:'Uranium',cat:'actinide',mass:238.028,melt:1132.2,boil:4131,density:19.1,group:6,period:7,electron:'[Rn] 5f³ 6d¹ 7s²',discover:'Martin Heinrich Klaproth, 1789',fact:'Used as a yellow glass colorant for centuries before anyone knew it was radioactive.'},
+  {n:93,s:'Np',name:'Neptunium',cat:'actinide',mass:237,melt:644,boil:4000,density:20.45,group:7,period:7,electron:'[Rn] 5f⁴ 6d¹ 7s²',discover:'Edwin McMillan & Philip Abelson, 1940',fact:'The first transuranic element ever synthesized. Named after Neptune, the next planet after Uranus.'},
+  {n:94,s:'Pu',name:'Plutonium',cat:'actinide',mass:244,melt:639.4,boil:3228,density:19.84,group:8,period:7,electron:'[Rn] 5f⁶ 7s²',discover:'Glenn Seaborg et al., 1940',fact:'Plutonium is warm to the touch — its radioactive decay generates enough heat to feel.'},
+  {n:95,s:'Am',name:'Americium',cat:'actinide',mass:243,melt:1176,boil:2011,density:13.69,group:9,period:7,electron:'[Rn] 5f⁷ 7s²',discover:'Glenn Seaborg et al., 1944',fact:'Found in household smoke detectors — tiny amounts of Am-241 ionize air to detect smoke.'},
+  {n:96,s:'Cm',name:'Curium',cat:'actinide',mass:247,melt:1345,boil:3110,density:13.51,group:10,period:7,electron:'[Rn] 5f⁷ 6d¹ 7s²',discover:'Glenn Seaborg et al., 1944',fact:'Named in honor of Marie and Pierre Curie. Generates enough heat to glow red in darkness.'},
+  {n:97,s:'Bk',name:'Berkelium',cat:'actinide',mass:247,melt:986,boil:2627,density:14.79,group:11,period:7,electron:'[Rn] 5f⁹ 7s²',discover:'Glenn Seaborg et al., 1949',fact:'Named after Berkeley, California. Only microgram quantities have ever been produced.'},
+  {n:98,s:'Cf',name:'Californium',cat:'actinide',mass:251,melt:900,boil:1470,density:15.1,group:12,period:7,electron:'[Rn] 5f¹⁰ 7s²',discover:'Glenn Seaborg et al., 1950',fact:'Used as a portable neutron source to start up nuclear reactors and to treat cancer.'},
+  {n:99,s:'Es',name:'Einsteinium',cat:'actinide',mass:252,melt:860,boil:996,density:8.84,group:13,period:7,electron:'[Rn] 5f¹¹ 7s²',discover:'Identified in 1952 fallout',fact:'First found in the fallout of the 1952 Ivy Mike nuclear test. Named in honor of Albert Einstein.'},
+  {n:100,s:'Fm',name:'Fermium',cat:'actinide',mass:257,melt:1527,boil:null,density:null,group:14,period:7,electron:'[Rn] 5f¹² 7s²',discover:'Identified in 1952 fallout',fact:'Also found in thermonuclear bomb fallout. Named in honor of Enrico Fermi.'},
+  {n:101,s:'Md',name:'Mendelevium',cat:'actinide',mass:258,melt:827,boil:null,density:null,group:15,period:7,electron:'[Rn] 5f¹³ 7s²',discover:'Glenn Seaborg et al., 1955',fact:'Named in honor of Dmitri Mendeleev, creator of the periodic table.'},
+  {n:102,s:'No',name:'Nobelium',cat:'actinide',mass:259,melt:827,boil:null,density:null,group:16,period:7,electron:'[Rn] 5f¹⁴ 7s²',discover:'Nobel Institute / JINR, 1958',fact:'Named in honor of Alfred Nobel, founder of the Nobel Prize.'},
+  {n:103,s:'Lr',name:'Lawrencium',cat:'actinide',mass:266,melt:1627,boil:null,density:null,group:17,period:7,electron:'[Rn] 5f¹⁴ 7s² 7p¹',discover:'Nuclear Science Division, 1961',fact:'Named after Ernest Lawrence, inventor of the cyclotron particle accelerator.'},
+  {n:104,s:'Rf',name:'Rutherfordium',cat:'transition',mass:267,melt:2100,boil:5500,density:23.2,group:4,period:7,electron:'[Rn] 5f¹⁴ 6d² 7s²',discover:'JINR / Lawrence Berkeley, 1964',fact:'Named after Ernest Rutherford, who discovered the atomic nucleus.'},
+  {n:105,s:'Db',name:'Dubnium',cat:'transition',mass:268,melt:null,boil:null,density:null,group:5,period:7,electron:'[Rn] 5f¹⁴ 6d³ 7s²',discover:'JINR / Lawrence Berkeley, 1967',fact:'Named after Dubna, Russia, home of the Joint Institute for Nuclear Research.'},
+  {n:106,s:'Sg',name:'Seaborgium',cat:'transition',mass:269,melt:null,boil:null,density:null,group:6,period:7,electron:'[Rn] 5f¹⁴ 6d⁴ 7s²',discover:'Lawrence Berkeley, 1974',fact:'Named after Glenn Seaborg, the only person to have an element named after them while still alive.'},
+  {n:107,s:'Bh',name:'Bohrium',cat:'transition',mass:270,melt:null,boil:null,density:null,group:7,period:7,electron:'[Rn] 5f¹⁴ 6d⁵ 7s²',discover:'GSI Helmholtz Centre, 1981',fact:'Named in honor of Niels Bohr, the father of quantum mechanics.'},
+  {n:108,s:'Hs',name:'Hassium',cat:'transition',mass:277,melt:null,boil:null,density:null,group:8,period:7,electron:'[Rn] 5f¹⁴ 6d⁶ 7s²',discover:'GSI Helmholtz Centre, 1984',fact:'Named after the German state of Hesse (Hassia in Latin) where it was created.'},
+  {n:109,s:'Mt',name:'Meitnerium',cat:'transition',mass:278,melt:null,boil:null,density:null,group:9,period:7,electron:'[Rn] 5f¹⁴ 6d⁷ 7s²',discover:'GSI Helmholtz Centre, 1982',fact:'Named in honor of Lise Meitner, co-discoverer of nuclear fission.'},
+  {n:110,s:'Ds',name:'Darmstadtium',cat:'transition',mass:281,melt:null,boil:null,density:null,group:10,period:7,electron:'[Rn] 5f¹⁴ 6d⁸ 7s²',discover:'GSI Helmholtz Centre, 1994',fact:'Named after Darmstadt, Germany. Exists for only milliseconds before decaying.'},
+  {n:111,s:'Rg',name:'Roentgenium',cat:'transition',mass:282,melt:null,boil:null,density:null,group:11,period:7,electron:'[Rn] 5f¹⁴ 6d⁹ 7s²',discover:'GSI Helmholtz Centre, 1994',fact:'Named in honor of Wilhelm Röntgen, discoverer of X-rays.'},
+  {n:112,s:'Cn',name:'Copernicium',cat:'transition',mass:285,melt:null,boil:null,density:null,group:12,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s²',discover:'GSI Helmholtz Centre, 1996',fact:'Named in honor of Nicolaus Copernicus. May be a gas at room temperature.'},
+  {n:113,s:'Nh',name:'Nihonium',cat:'post',mass:286,melt:null,boil:null,density:null,group:13,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹',discover:'RIKEN, 2004',fact:'Named after Japan (Nihon in Japanese) — the first element discovered in Asia.'},
+  {n:114,s:'Fl',name:'Flerovium',cat:'post',mass:289,melt:null,boil:null,density:null,group:14,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²',discover:'JINR, 1999',fact:'Named after the Flerov Laboratory of Nuclear Reactions and physicist Georgy Flyorov.'},
+  {n:115,s:'Mc',name:'Moscovium',cat:'post',mass:290,melt:null,boil:null,density:null,group:15,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³',discover:'JINR / LLNL, 2003',fact:'Named after the Moscow Oblast, home of the Joint Institute for Nuclear Research.'},
+  {n:116,s:'Lv',name:'Livermorium',cat:'post',mass:293,melt:null,boil:null,density:null,group:16,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴',discover:'JINR / LLNL, 2000',fact:'Named after the Lawrence Livermore National Laboratory in Livermore, California.'},
+  {n:117,s:'Ts',name:'Tennessine',cat:'halogen',mass:294,melt:null,boil:null,density:null,group:17,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵',discover:'JINR / Vanderbilt / ORNL, 2010',fact:'Named after Tennessee, recognizing the contributions of Oak Ridge and Vanderbilt Universities.'},
+  {n:118,s:'Og',name:'Oganesson',cat:'noble',mass:294,melt:null,boil:null,density:null,group:18,period:7,electron:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶',discover:'JINR / LLNL, 2002',fact:'The heaviest known element and the last on the periodic table. Named after Yuri Oganessian.'},
+];
+
+const GMAP = {};
+EL.forEach(e => GMAP[e.n] = e);
+
+const LAYOUT = [
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],
+  [3,4,0,0,0,0,0,0,0,0,0,0,5,6,7,8,9,10],
+  [11,12,0,0,0,0,0,0,0,0,0,0,13,14,15,16,17,18],
+  [19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36],
+  [37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54],
+  [55,56,-1,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86],
+  [87,88,-2,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,0],
+  [0,0,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,0],
+];
+
+let selected = null;
+let filterCat = 'all';
+let searchQ = '';
+
+function isDim(el) {
+  if (filterCat !== 'all' && el.cat !== filterCat) return true;
+  if (searchQ) {
+    const q = searchQ.toLowerCase();
+    return !(el.name.toLowerCase().includes(q) || el.s.toLowerCase().includes(q) || String(el.n).includes(q));
+  }
+  return false;
+}
+
+function buildLegend() {
+  const lg = document.getElementById('legend');
+  const sel = document.getElementById('catFilter');
+  lg.innerHTML = Object.entries(CAT).map(([k,v]) =>
+    `<div class="leg-item"><div class="leg-dot" style="background:${v.dot};"></div>${v.label}</div>`
+  ).join('');
+  Object.entries(CAT).forEach(([k,v]) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = v.label;
+    sel.appendChild(o);
+  });
+}
+
+function buildGrid() {
+  const grid = document.getElementById('ptGrid');
+  grid.innerHTML = '';
+  LAYOUT.forEach(row => {
+    row.forEach(n => {
+      const div = document.createElement('div');
+      if (n === 0) { div.className = 'cell gap'; grid.appendChild(div); return; }
+      if (n === -1) { div.className = 'cell gap-label'; div.textContent = '57–71'; grid.appendChild(div); return; }
+      if (n === -2) { div.className = 'cell gap-label'; div.textContent = '89–103'; grid.appendChild(div); return; }
+      const el = GMAP[n];
+      if (!el) { div.className = 'cell gap'; grid.appendChild(div); return; }
+      const c = CAT[el.cat] || CAT['noble'];
+      div.style.background = c.bg;
+      div.style.color = c.tc;
+      const dim = isDim(el);
+      const hl = selected && selected.n === n;
+      div.className = `cell${dim ? ' dim' : ''}${hl ? ' highlight' : ''}`;
+      div.innerHTML = `<div class="num">${el.n}</div><div class="sym">${el.s}</div><div class="nm">${el.name}</div>`;
+      div.onclick = () => selectEl(n);
+      grid.appendChild(div);
+    });
+  });
+}
+
+function buildPanel() {
+  const panel = document.getElementById('panel');
+  if (!selected) {
+    panel.innerHTML = `<div class="panel"><div class="empty-state"><div class="empty-icon">⚛</div>Click any element on the table above to explore its properties, history, and facts.</div></div>`;
+    return;
+  }
+  const el = selected;
+  const c = CAT[el.cat] || CAT['noble'];
+  const sameGroup = EL.filter(e => e.group === el.group && e.n !== el.n).slice(0, 5);
+  panel.innerHTML = `<div class="panel">
+    <div class="panel-header">
+      <div class="big-box" style="background:${c.bg};color:${c.tc};">
+        <span class="b-num">${el.n}</span>
+        <span class="b-sym">${el.s}</span>
+        <span class="b-name">${el.name}</span>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div class="el-title">${el.name}</div>
+        <div class="el-sub">${el.electron || ''}</div>
+        <span class="badge" style="background:${c.bg};color:${c.tc};">${c.label || el.cat}</span>
+        <span class="badge" style="background:#f0efe8;color:#5f5e5a;">Period ${el.period} · Group ${el.group}</span>
+        ${el.discover ? `<div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">Discovered by ${el.discover}</div>` : ''}
+      </div>
+    </div>
+    <div class="props">
+      <div class="prop"><div class="prop-label">Atomic mass</div><div class="prop-val">${el.mass ? el.mass + ' u' : '—'}</div></div>
+      <div class="prop"><div class="prop-label">Melting point</div><div class="prop-val">${el.melt !== null ? el.melt + '°C' : '—'}</div></div>
+      <div class="prop"><div class="prop-label">Boiling point</div><div class="prop-val">${el.boil !== null ? el.boil + '°C' : '—'}</div></div>
+      <div class="prop"><div class="prop-label">Density</div><div class="prop-val">${el.density !== null ? el.density + ' g/cm³' : '—'}</div></div>
+    </div>
+    ${el.fact ? `<div class="fact-box">${el.fact}</div>` : ''}
+    ${sameGroup.length ? `<div>
+      <div class="section-label">Same group (${el.group})</div>
+      <div class="neighbors">${sameGroup.map(nb => `<div class="nb-chip" onclick="selectEl(${nb.n})">${nb.s} — ${nb.name}</div>`).join('')}</div>
+    </div>` : ''}
+  </div>`;
+}
+
+function selectEl(n) {
+  selected = GMAP[n] || null;
+  buildGrid();
+  buildPanel();
+  document.getElementById('panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function onSearch(v) { searchQ = v; selected = null; buildGrid(); buildPanel(); }
+function onFilter(v) { filterCat = v; selected = null; buildGrid(); buildPanel(); }
+
+buildLegend();
+buildGrid();
+buildPanel();
+</script>
+</body>
+</html>
